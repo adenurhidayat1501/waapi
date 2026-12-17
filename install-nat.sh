@@ -13,6 +13,7 @@
 # ==============================================================================
 
 set -Eeuo pipefail
+trap 'echo -e "\033[0;31m[ERROR]\033[0m Instalasi terhenti pada baris ${LINENO}: ${BASH_COMMAND}" >&2' ERR
 
 # Wrap entire installer in main() so `curl ... | sudo bash` reads the full script
 # into memory before executing any command.
@@ -232,7 +233,10 @@ main() {
 
   if (( NEED_NODE == 1 )); then
     info "Menginstal Node.js 22 LTS dari NodeSource..."
-    curl -fsSL https://deb.nodesource.com/setup_22.x | bash - </dev/null
+    NS_SCRIPT="$(mktemp)"
+    curl -fsSL https://deb.nodesource.com/setup_22.x -o "$NS_SCRIPT"
+    bash "$NS_SCRIPT" </dev/null
+    rm -f "$NS_SCRIPT"
     apt-get install -y -o Acquire::Retries=3 nodejs </dev/null
     ok "Node.js terinstal: $(node -v) | npm: $(npm -v)"
   fi
