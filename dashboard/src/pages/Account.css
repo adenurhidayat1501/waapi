@@ -1,0 +1,217 @@
+.account-page {
+  padding: 0;
+}
+
+.account-page.loading-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 360px;
+}
+
+.account-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 1.25rem;
+}
+
+.account-card {
+  background: var(--bg-white);
+  border: 1px solid var(--border-color, var(--control-border));
+  border-radius: 12px;
+  padding: 1.5rem;
+}
+
+.account-card-header {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+  color: var(--text-primary);
+}
+
+.account-card-header h2 {
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.account-desc {
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  margin-bottom: 1rem;
+}
+
+.account-info-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.account-info-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border-color, var(--control-border));
+  font-size: 0.9rem;
+}
+
+.account-info-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.account-info-row span {
+  color: var(--text-secondary);
+}
+
+.account-role-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.account-role-badge.admin {
+  background: rgba(37, 211, 102, 0.15);
+  color: var(--primary-text, #16a34a);
+}
+
+.account-role-badge.user {
+  background: rgba(59, 130, 246, 0.15);
+  color: #3b82f6;
+}
+
+.apikey-box {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.apikey-box input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.65rem 0.85rem;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.85rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  background: var(--bg-light);
+  color: var(--text-primary);
+}
+
+.icon-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  background: var(--bg-white);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.icon-action-btn.primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #0f172a;
+}
+
+.secondary-btn,
+.primary-save-btn,
+.danger-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.6rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.secondary-btn {
+  background: var(--bg-light);
+  border: 1px solid var(--control-border);
+  color: var(--text-primary);
+}
+
+.primary-save-btn {
+  background: var(--primary);
+  border: none;
+  color: #0f172a;
+}
+
+.danger-btn {
+  background: #ef4444;
+  border: none;
+  color: #ffffff;
+}
+
+.regen-confirm-box {
+  padding: 0.9rem;
+  border-radius: var(--radius);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  background: rgba(239, 68, 68, 0.08);
+  font-size: 0.85rem;
+  margin-bottom: 1rem;
+}
+
+.regen-confirm-actions {
+  display: flex;
+  gap: 0.6rem;
+  margin-top: 0.75rem;
+}
+
+.api-snippet {
+  margin-top: 1.2rem;
+}
+
+.api-snippet .snippet-label {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 0.4rem;
+}
+
+.api-snippet pre {
+  margin: 0;
+  padding: 0.85rem;
+  border-radius: var(--radius);
+  background: var(--bg-light);
+  border: 1px solid var(--control-border);
+  font-size: 0.78rem;
+  overflow-x: auto;
+  color: var(--text-primary);
+}
+
+.password-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.password-form .form-field label {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  margin-bottom: 0.35rem;
+}
+
+.password-form .form-field input {
+  width: 100%;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  background: var(--bg-light);
+  color: var(--text-primary);
+}

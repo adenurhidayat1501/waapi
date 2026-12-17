@@ -17,6 +17,7 @@ import { IsIpOrCidrConstraint } from './is-ip-or-cidr.validator';
 import { IsSessionIdConstraint } from './is-session-id.validator';
 import { IsChatIdConstraint } from './is-chat-id.validator';
 import { ArrayUnique } from './array-unique.validator';
+import { AccountSummaryDto } from './user-account.dto';
 
 /**
  * The most chats one key may be restricted to. A chat-restricted WebSocket holds a room per allowed id, two
@@ -224,6 +225,15 @@ export class BrowserSessionResponseDto extends ValidateApiKeyResponseDto {
     example: '550e8400-e29b-41d4-a716-446655440000',
   })
   apiKeyId!: string;
+
+  @ApiPropertyOptional({
+    type: () => AccountSummaryDto,
+    description: 'Authenticated user account summary when signed in as a user account.',
+  })
+  account?: AccountSummaryDto;
+
+  @ApiPropertyOptional({ description: 'Whether the caller may create new WhatsApp sessions under their account.' })
+  canCreateSession?: boolean;
 }
 
 /** Result of `DELETE /auth/session`. */

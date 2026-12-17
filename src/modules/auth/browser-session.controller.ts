@@ -1,4 +1,4 @@
-import { Controller, Delete, Get, HttpCode, HttpStatus, Post, Req, Res, UnauthorizedException } from '@nestjs/common';
+import { Controller, Delete, Get, HttpCode, HttpStatus, Optional, Post, Req, Res, UnauthorizedException } from '@nestjs/common';
 import { ApiHeader, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
 import type { Request, Response } from 'express';
@@ -27,6 +27,7 @@ import { resolveClientIp } from '../../common/utils/ip';
 import { AuditService } from '../audit/audit.service';
 import { AuditAction } from '../audit/entities/audit-log.entity';
 import { AuthService } from './auth.service';
+import { UserAccountService } from './user-account.service';
 import { createLogger } from '../../common/services/logger.service';
 import { enforcedDeniedCapabilities } from './api-key-permissions';
 
@@ -42,6 +43,7 @@ export class BrowserSessionController {
     private readonly configService: ConfigService,
     private readonly auditService: AuditService,
     private readonly authService: AuthService,
+    @Optional() private readonly userAccountService?: UserAccountService,
   ) {}
 
   // The client is resolved here rather than read from the guard, which skips the public logout route.
@@ -166,13 +168,17 @@ export class BrowserSessionController {
         });
       }
     }
+    const accountEntity = await this.userAccountService?.findAccountForApiKey(apiKey);
+    const isScoped = (apiKey.allowedSessions?.length ?? 0) > 0;
     return {
       valid: true,
       role: apiKey.role,
       engineType: this.engineFactory.getCurrentEngine(),
-      scoped: (apiKey.allowedSessions?.length ?? 0) > 0,
+      scoped: isScoped,
       deniedPermissions: enforcedDeniedCapabilities(apiKey),
       apiKeyId: apiKey.id,
+      ...(accountEntity ? { account: this.userAccountService!.toSummary(accountEntity) } : {}),
+      canCreateSession: Boolean(accountEntity) || !isScoped,
     };
   }
 
@@ -183,21 +189,25 @@ export class BrowserSessionController {
   @ApiResponse({ status: 200, description: 'Active session details', type: BrowserSessionResponseDto })
   @ApiResponse({ status: 401, description: 'Missing, expired, or revoked session' })
   @ApiResponse({ status: 403, description: 'Session key refused by IP or chat restrictions' })
-  getSession(
+  async getSession(
     @CurrentApiKey() apiKey: ApiKey | undefined,
     @Res({ passthrough: true }) res: Response,
-  ): BrowserSessionResponseDto {
+  ): Promise<BrowserSessionResponseDto> {
     if (!apiKey) {
       throw new UnauthorizedException('Session is required');
     }
     res.setHeader('Cache-Control', 'no-store');
+    const accountEntity = await this.userAccountService?.findAccountForApiKey(apiKey);
+    const isScoped = (apiKey.allowedSessions?.length ?? 0) > 0;
     return {
       valid: true,
       role: apiKey.role,
       engineType: this.engineFactory.getCurrentEngine(),
-      scoped: (apiKey.allowedSessions?.length ?? 0) > 0,
+      scoped: isScoped,
       deniedPermissions: enforcedDeniedCapabilities(apiKey),
       apiKeyId: apiKey.id,
+      ...(accountEntity ? { account: this.userAccountService!.toSummary(accountEntity) } : {}),
+      canCreateSession: Boolean(accountEntity) || !isScoped,
     };
   }
 

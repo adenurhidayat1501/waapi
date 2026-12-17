@@ -110,10 +110,10 @@ export function Sessions() {
   useDocumentTitle(t('sessions.title'));
   const toast = useToast();
   const { error: showErrorToast } = useToastActions();
-  const { canWrite, isAdmin, scoped, deniedPermissions = [] } = useRole();
-  // Creating a session and changing its proxy are refused for any session-scoped key, whatever its role.
-  const canCreate = canWrite && !scoped;
-  const canEditProxy = isAdmin && !scoped && !deniedPermissions.includes('sessions:proxy');
+  const { canWrite, isAdmin, scoped, deniedPermissions = [], account, bumpSessionEpoch } = useRole();
+  // Account-authenticated users may create new sessions (enforced against their quota on POST /sessions).
+  const canCreate = canWrite && (!scoped || Boolean(account));
+  const canEditProxy = isAdmin && (!scoped || Boolean(account?.isSuperAdmin)) && !deniedPermissions.includes('sessions:proxy');
   // The QR and the pairing code are operator reads of sessions:pair, so a key without them is offered neither.
   const canPair = canWrite && !deniedPermissions.includes('sessions:pair');
   const queryClient = useQueryClient();
@@ -314,6 +314,7 @@ export function Sessions() {
       // create, so clear it here. A failed list read keeps its banner.
       if (!listReadFailed.current) setError(null);
       void invalidateSessionQueries(queryClient, queryKeys.sessions);
+      bumpSessionEpoch?.();
     },
     // The hook's toast reports the refusal; a failed list read keeps the banner, since it still
     // describes the list on screen.

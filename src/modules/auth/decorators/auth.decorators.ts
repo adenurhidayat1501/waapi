@@ -8,6 +8,7 @@ export const REQUIRED_ROLE_KEY = 'requiredRole';
 export const PUBLIC_KEY = 'isPublic';
 export const SESSION_SCOPED_KEY = 'sessionScoped';
 export const UNSCOPED_KEY = 'requireUnscopedKey';
+export const ALLOW_ACCOUNT_SCOPED_KEY = 'allowAccountScopedKey';
 export const CHAT_SCOPED_KEY = 'chatScoped';
 export const CHAT_QUOTED_ALLOWED_KEY = 'chatQuotedAllowed';
 export const HEADER_AUTH_ONLY_KEY = 'headerAuthOnly';
@@ -67,6 +68,13 @@ export const Public = () => SetMetadata(PUBLIC_KEY, true);
  * @example @RequireUnscopedKey() @Controller('auth/api-keys')
  */
 export const RequireUnscopedKey = () => SetMetadata(UNSCOPED_KEY, true);
+
+/**
+ * Allow an account-owned API key (`apiKey.ownerUserId != null`) on a route that otherwise carries
+ * `@RequireUnscopedKey()`, such as `POST /sessions` where a user creates a new session owned by
+ * their account while raw manually-scoped sub-keys remain blocked.
+ */
+export const AllowAccountScopedKey = () => SetMetadata(ALLOW_ACCOUNT_SCOPED_KEY, true);
 
 /**
  * Require a completely unrestricted key: no session/chat allowlist and no blocked capability.

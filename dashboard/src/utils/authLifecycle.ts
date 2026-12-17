@@ -1,10 +1,11 @@
 // Auth-lifecycle helpers: logout cleanup and startup re-validation decisions.
 
-import type { UserRole } from '../types/role';
+import type { AccountSummary, UserRole } from '../types/role';
 
 const USER_ROLES: readonly UserRole[] = ['admin', 'operator', 'viewer'];
 
 export const ACTIVE_API_KEY_ID_STORAGE_KEY = 'openwa_api_key_id';
+export const ACCOUNT_SUMMARY_STORAGE_KEY = 'openwa_account_summary';
 export const LEGACY_API_KEY_STORAGE_KEY = 'openwa_api_key';
 export const DASHBOARD_CSRF_HEADER = 'X-Requested-With';
 export const DASHBOARD_CSRF_HEADER_VALUE = 'OpenWA-Dashboard';
@@ -152,6 +153,7 @@ export function setActiveApiKeyId(apiKeyId: string | null): void {
 /** Clear all non-secret session metadata and any legacy API key from tab storage. */
 export function clearSessionMetadata(): void {
   sessionStorage.removeItem(ACTIVE_API_KEY_ID_STORAGE_KEY);
+  sessionStorage.removeItem(ACCOUNT_SUMMARY_STORAGE_KEY);
   sessionStorage.removeItem(LEGACY_API_KEY_STORAGE_KEY);
   sessionStorage.removeItem('openwa_user_role');
   sessionStorage.removeItem('openwa_engine_type');
@@ -202,6 +204,7 @@ export type StartupValidation =
       engineType?: string;
       apiKeyId?: string;
       deniedPermissions?: string[];
+      account?: AccountSummary | null;
     }
   | { action: 'logout' }
   | { action: 'keep' };
@@ -224,6 +227,7 @@ export function resolveStartupValidation(
     scoped?: unknown;
     apiKeyId?: unknown;
     deniedPermissions?: unknown;
+    account?: unknown;
   } | null,
 ): StartupValidation {
   if (status === 401 || status === 403) return { action: 'logout' };
@@ -234,6 +238,21 @@ export function resolveStartupValidation(
     if (typeof body.apiKeyId === 'string' && body.apiKeyId.length > 0) decision.apiKeyId = body.apiKeyId;
     if (Array.isArray(body.deniedPermissions)) {
       decision.deniedPermissions = normalizeDeniedPermissions(body.deniedPermissions);
+    }
+    if (body.account && typeof body.account === 'object') {
+      const acc = body.account as Record<string, unknown>;
+      if (typeof acc.id === 'string' && typeof acc.username === 'string') {
+        decision.account = {
+          id: acc.id,
+          username: acc.username,
+          displayName: typeof acc.displayName === 'string' ? acc.displayName : acc.username,
+          isSuperAdmin: acc.isSuperAdmin === true,
+          maxSessions: typeof acc.maxSessions === 'number' ? acc.maxSessions : 3,
+          usedSessions: typeof acc.usedSessions === 'number' ? acc.usedSessions : 0,
+        };
+      }
+    } else {
+      decision.account = null;
     }
     return decision;
   }

@@ -51,6 +51,11 @@ export class ApiKey {
   @Column({ type: 'simple-array', nullable: true })
   deniedPermissions!: ApiKeyCapability[] | null;
 
+  /** User account that owns this API key (null for legacy/system keys). */
+  @Index('IDX_api_keys_ownerUserId')
+  @Column({ type: 'varchar', length: 36, nullable: true })
+  ownerUserId!: string | null;
+
   @Column({ type: 'boolean', default: true })
   isActive!: boolean;
 

@@ -33,6 +33,7 @@ import {
   CAPABILITY_AGNOSTIC_KEY,
   SIGNED_OUT_PROBE_KEY,
   UNRESTRICTED_KEY,
+  ALLOW_ACCOUNT_SCOPED_KEY,
   ChatScopeKind,
 } from '../decorators/auth.decorators';
 import {
@@ -201,6 +202,12 @@ export class ApiKeyGuard implements CanActivate {
       throw new ForbiddenException(`API key is blocked from this capability (${ApiKeyCapability.MESSAGES_READ})`);
     }
 
+    const isSuperAdminAccountKey =
+      Boolean(apiKey.ownerUserId) &&
+      apiKey.role === ApiKeyRole.ADMIN &&
+      (apiKey.allowedChats?.length ?? 0) === 0 &&
+      !hasBlockedCapabilities(apiKey);
+
     // true refuses every restricted key; 'capabilities' (RequireUnblockedKey) only a key with blocked capabilities.
     const requireUnrestricted = this.reflector.getAllAndOverride<boolean | 'capabilities'>(UNRESTRICTED_KEY, [
       context.getHandler(),
@@ -208,6 +215,7 @@ export class ApiKeyGuard implements CanActivate {
     ]);
     if (
       requireUnrestricted === true &&
+      !isSuperAdminAccountKey &&
       ((apiKey.allowedSessions?.length ?? 0) > 0 ||
         (apiKey.allowedChats?.length ?? 0) > 0 ||
         hasBlockedCapabilities(apiKey))
@@ -242,8 +250,18 @@ export class ApiKeyGuard implements CanActivate {
       context.getHandler(),
       context.getClass(),
     ]);
+    const allowAccountScoped = this.reflector.getAllAndOverride<boolean>(ALLOW_ACCOUNT_SCOPED_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    const isCrossTenantStatsPath = request.path.includes('/stats/overview') || request.path.includes('/stats/messages');
     if (requireUnscoped && (apiKey.allowedSessions?.length ?? 0) > 0) {
-      throw new ForbiddenException('Session-scoped API keys are not permitted on this route');
+      const permittedViaAccount =
+        (allowAccountScoped && Boolean(apiKey.ownerUserId)) ||
+        (isSuperAdminAccountKey && !isCrossTenantStatsPath);
+      if (!permittedViaAccount) {
+        throw new ForbiddenException('Session-scoped API keys are not permitted on this route');
+      }
     }
 
     // Attach API key to request for use in controllers

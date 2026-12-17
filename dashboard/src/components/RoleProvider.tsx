@@ -1,7 +1,8 @@
 import { useState, useCallback, useMemo, type ReactNode } from 'react';
-import type { UserRole, RoleContextType } from '../types/role';
+import type { AccountSummary, UserRole, RoleContextType } from '../types/role';
 import { RoleContext } from '../hooks/useRole';
 import {
+  ACCOUNT_SUMMARY_STORAGE_KEY,
   DENIED_PERMISSIONS_STORAGE_KEY,
   getActiveApiKeyId,
   normalizeDeniedPermissions,
@@ -87,6 +88,24 @@ export function RoleProvider({ children }: { children: ReactNode }) {
     setActiveApiKeyId(newApiKeyId);
   }, []);
 
+  const [account, setAccountState] = useState<AccountSummary | null>(() => {
+    try {
+      const raw = sessionStorage.getItem(ACCOUNT_SUMMARY_STORAGE_KEY);
+      return raw ? (JSON.parse(raw) as AccountSummary) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  const setAccount = useCallback((next: AccountSummary | null) => {
+    setAccountState(next);
+    if (next) {
+      sessionStorage.setItem(ACCOUNT_SUMMARY_STORAGE_KEY, JSON.stringify(next));
+    } else {
+      sessionStorage.removeItem(ACCOUNT_SUMMARY_STORAGE_KEY);
+    }
+  }, []);
+
   const [sessionEpoch, setSessionEpoch] = useState(0);
   const bumpSessionEpoch = useCallback(() => {
     setSessionEpoch(epoch => epoch + 1);
@@ -109,6 +128,8 @@ export function RoleProvider({ children }: { children: ReactNode }) {
       setScoped,
       apiKeyId,
       setApiKeyId,
+      account,
+      setAccount,
       sessionEpoch,
       bumpSessionEpoch,
     }),
@@ -124,6 +145,8 @@ export function RoleProvider({ children }: { children: ReactNode }) {
       setScoped,
       apiKeyId,
       setApiKeyId,
+      account,
+      setAccount,
       sessionEpoch,
       bumpSessionEpoch,
     ],

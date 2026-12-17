@@ -1212,6 +1212,154 @@ export const authApi = {
   },
 };
 
+export interface PublicAccountConfig {
+  hasAnyAccount: boolean;
+  allowRegistration: boolean;
+}
+
+export interface MyAccountProfile {
+  account: {
+    id: string;
+    username: string;
+    displayName: string;
+    isSuperAdmin: boolean;
+    maxSessions: number;
+    usedSessions: number;
+  };
+  personalApiKey: string | null;
+  apiKeyPrefix: string | null;
+}
+
+export interface AdminUserAccountItem {
+  id: string;
+  username: string;
+  displayName: string;
+  isSuperAdmin: boolean;
+  isActive: boolean;
+  maxSessions: number;
+  usedSessions: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PlatformAccountSettings {
+  allowRegistration: boolean;
+  defaultMaxSessions: number;
+}
+
+export const accountApi = {
+  getPublicConfig: () => request<PublicAccountConfig>('/auth/accounts/public-config'),
+
+  bootstrap: async (payload: { adminApiKey: string; username: string; displayName?: string; password: string }) => {
+    await waitWithDeadline(pendingLogout, LOGOUT_TIMEOUT_MS);
+    return fetchWithin(
+      `${API_BASE_URL}/auth/accounts/bootstrap`,
+      {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          [DASHBOARD_CSRF_HEADER]: DASHBOARD_CSRF_HEADER_VALUE,
+        },
+        body: JSON.stringify(payload),
+      },
+      undefined,
+      DEFAULT_REQUEST_TIMEOUT_MS,
+    );
+  },
+
+  login: async (payload: { username: string; password: string }) => {
+    await waitWithDeadline(pendingLogout, LOGOUT_TIMEOUT_MS);
+    return fetchWithin(
+      `${API_BASE_URL}/auth/accounts/login`,
+      {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          [DASHBOARD_CSRF_HEADER]: DASHBOARD_CSRF_HEADER_VALUE,
+        },
+        body: JSON.stringify(payload),
+      },
+      undefined,
+      DEFAULT_REQUEST_TIMEOUT_MS,
+    );
+  },
+
+  register: async (payload: { username: string; displayName?: string; password: string }) => {
+    await waitWithDeadline(pendingLogout, LOGOUT_TIMEOUT_MS);
+    return fetchWithin(
+      `${API_BASE_URL}/auth/accounts/register`,
+      {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          [DASHBOARD_CSRF_HEADER]: DASHBOARD_CSRF_HEADER_VALUE,
+        },
+        body: JSON.stringify(payload),
+      },
+      undefined,
+      DEFAULT_REQUEST_TIMEOUT_MS,
+    );
+  },
+
+  getMe: () => request<MyAccountProfile>('/auth/accounts/me'),
+
+  regenerateKey: () =>
+    request<MyAccountProfile>('/auth/accounts/me/regenerate-key', {
+      method: 'POST',
+    }),
+
+  changePassword: (payload: { currentPassword: string; newPassword: string }) =>
+    request<{ ok: boolean }>('/auth/accounts/me/password', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  getSettings: () => request<PlatformAccountSettings>('/auth/accounts/settings'),
+
+  updateSettings: (payload: { allowRegistration?: boolean; defaultMaxSessions?: number }) =>
+    request<PlatformAccountSettings>('/auth/accounts/settings', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  listUsers: () => request<AdminUserAccountItem[]>('/auth/accounts/users'),
+
+  createUser: (payload: {
+    username: string;
+    displayName?: string;
+    password: string;
+    maxSessions?: number;
+    isSuperAdmin?: boolean;
+  }) =>
+    request<AdminUserAccountItem>('/auth/accounts/users', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateUser: (
+    id: string,
+    payload: {
+      displayName?: string;
+      password?: string;
+      maxSessions?: number;
+      isActive?: boolean;
+      isSuperAdmin?: boolean;
+    },
+  ) =>
+    request<AdminUserAccountItem>(`/auth/accounts/users/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteUser: (id: string) =>
+    request<void>(`/auth/accounts/users/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
+};
+
 // =============================================================================
 // Session API
 // =============================================================================

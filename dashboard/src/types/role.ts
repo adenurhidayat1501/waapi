@@ -1,6 +1,15 @@
 // Role types for RBAC
 export type UserRole = 'admin' | 'operator' | 'viewer';
 
+export interface AccountSummary {
+  id: string;
+  username: string;
+  displayName: string;
+  isSuperAdmin: boolean;
+  maxSessions: number;
+  usedSessions: number;
+}
+
 export interface RoleContextType {
   role: UserRole | null;
   setRole: (role: UserRole | null) => void;
@@ -21,6 +30,9 @@ export interface RoleContextType {
   /** Non-secret UUID of the API key backing the active browser session; null when signed out. */
   apiKeyId?: string | null;
   setApiKeyId?: (apiKeyId: string | null) => void;
+  /** Authenticated user account summary when logged in via user account. */
+  account?: AccountSummary | null;
+  setAccount?: (account: AccountSummary | null) => void;
   /** Monotonic generation bumped on session rotation/re-login so live sockets reconnect even for the same apiKeyId. */
   sessionEpoch?: number;
   bumpSessionEpoch?: () => void;

@@ -18,6 +18,8 @@ export const DASHBOARD_PAGE_CAPABILITIES = {
   '/infrastructure': ['infra:read'],
   '/plugins': ['plugins:read'],
   '/logs': ['audit:read'],
+  '/account': [],
+  '/users': [],
 } as const;
 
 export type DashboardPagePath = keyof typeof DASHBOARD_PAGE_CAPABILITIES;

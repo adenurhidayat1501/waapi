@@ -12,6 +12,7 @@ import {
   HttpStatus,
   BadRequestException,
   ForbiddenException,
+  Optional,
   Res,
 } from '@nestjs/common';
 import type { Response } from 'express';
@@ -50,6 +51,7 @@ import { paginate } from '../../common/utils/paginate';
 import { AuditService } from '../audit/audit.service';
 import { AuditAction } from '../audit/entities/audit-log.entity';
 import {
+  AllowAccountScopedKey,
   Capability,
   ChatScoped,
   CurrentApiKey,
@@ -59,6 +61,7 @@ import {
 } from '../auth/decorators/auth.decorators';
 import { ApiKeyCapability, isCapabilityDenied } from '../auth/api-key-permissions';
 import { ChatScopeService } from '../auth/chat-scope.service';
+import { UserAccountService } from '../auth/user-account.service';
 import { ApiKey, ApiKeyRole } from '../auth/entities/api-key.entity';
 import {
   ENGINE_NOT_READY_409,
@@ -82,6 +85,7 @@ export class SessionController {
     private readonly sessionService: SessionService,
     private readonly auditService: AuditService,
     private readonly chatScope: ChatScopeService,
+    @Optional() private readonly userAccountService?: UserAccountService,
   ) {}
 
   private transformSession(session: Session, now?: Date): SessionResponseDto {
@@ -97,8 +101,9 @@ export class SessionController {
   @RequireRole(ApiKeyRole.OPERATOR)
   // Creating a session has no existing session id for the class-level @SessionScoped fence to check,
   // and the new session is outside the caller's allowlist by construction — so a key restricted to
-  // specific sessions cannot create one. Different metadata key from @SessionScoped; they coexist.
+  // specific sessions cannot create one unless it is an account-owned key (@AllowAccountScopedKey).
   @RequireUnscopedKey()
+  @AllowAccountScopedKey()
   @ApiOperation({ summary: 'Create a new WhatsApp session' })
   @ApiResponse({
     status: 201,
@@ -136,7 +141,15 @@ export class SessionController {
     if (dto.config && isCapabilityDenied(apiKey, ApiKeyCapability.SESSIONS_CONFIG)) {
       throw new ForbiddenException(`API key is blocked from this capability (${ApiKeyCapability.SESSIONS_CONFIG})`);
     }
-    const session = await this.sessionService.create(dto);
+    let effectiveDto = dto;
+    if (apiKey?.ownerUserId && this.userAccountService) {
+      const effectiveName = await this.userAccountService.prepareSessionCreateForAccount(apiKey.ownerUserId, dto.name);
+      effectiveDto = { ...dto, name: effectiveName };
+    }
+    const session = await this.sessionService.create(effectiveDto);
+    if (apiKey?.ownerUserId && this.userAccountService) {
+      await this.userAccountService.attachOwnedSession(apiKey.ownerUserId, session.id);
+    }
     await this.auditService.logInfo(AuditAction.SESSION_CREATED, {
       sessionId: session.id,
       sessionName: session.name,
@@ -352,6 +365,9 @@ export class SessionController {
   async delete(@Param('sessionId', SessionIdPipe) id: string): Promise<void> {
     const session = await this.sessionService.findOneForDelete(id);
     await this.sessionService.delete(id);
+    if (this.userAccountService) {
+      await this.userAccountService.detachOwnedSession(id);
+    }
     await this.auditService.logInfo(AuditAction.SESSION_DELETED, {
       sessionId: id,
       sessionName: session.name,

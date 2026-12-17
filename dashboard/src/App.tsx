@@ -37,6 +37,8 @@ const MessageTester = lazy(() => import('./pages/MessageTester').then(m => ({ de
 const NumberChecker = lazy(() => import('./pages/NumberChecker').then(m => ({ default: m.NumberChecker })));
 const Infrastructure = lazy(() => import('./pages/Infrastructure').then(m => ({ default: m.Infrastructure })));
 const Plugins = lazy(() => import('./pages/Plugins'));
+const Account = lazy(() => import('./pages/Account').then(m => ({ default: m.Account })));
+const UsersAdmin = lazy(() => import('./pages/UsersAdmin').then(m => ({ default: m.UsersAdmin })));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -69,6 +71,8 @@ function AppContent() {
     scoped,
     setApiKeyId,
     apiKeyId,
+    account,
+    setAccount,
     bumpSessionEpoch,
     deniedPermissions = [],
     setDeniedPermissions,
@@ -86,6 +90,7 @@ function AppContent() {
     setEngineType(null);
     setScoped(false);
     setApiKeyId?.(null);
+    setAccount?.(null);
     setDeniedPermissions?.([]);
     clearSessionMetadata();
     // Wipe the React Query cache too: it is keyed by resource, not actor, so without a full
@@ -115,13 +120,14 @@ function AppContent() {
       setEngineType(session.engineType ?? null);
       setScoped(nextScoped);
       setApiKeyId?.(effectiveApiKeyId);
+      setAccount?.(session.account ?? null);
       setDeniedPermissions?.(nextDeniedPermissions);
       setHydratingSession(false);
       setLogoutIncomplete(false);
       setIsAuthenticated(true);
       broadcastAuthEvent({ type: 'login', apiKeyId: effectiveApiKeyId });
     },
-    [setRole, setEngineType, setScoped, setApiKeyId, setDeniedPermissions],
+    [setRole, setEngineType, setScoped, setApiKeyId, setAccount, setDeniedPermissions],
   );
 
   const handleLogout = useCallback(async () => {
@@ -174,6 +180,7 @@ function AppContent() {
             };
             setRole(decision.role);
             setScoped(decision.scoped);
+            setAccount?.(decision.account ?? null);
             setDeniedPermissions?.(nextDeniedPermissions);
             if (decision.engineType) setEngineType(decision.engineType);
             if (decision.apiKeyId) setApiKeyId?.(decision.apiKeyId);
@@ -192,7 +199,7 @@ function AppContent() {
           setHydratingSession(false);
         });
     },
-    [setRole, setEngineType, setScoped, setApiKeyId, setDeniedPermissions, bumpSessionEpoch, clearLocalSession],
+    [setRole, setEngineType, setScoped, setApiKeyId, setAccount, setDeniedPermissions, bumpSessionEpoch, clearLocalSession],
   );
 
   // Hydrate and refresh the active browser session once at mount (covers both page reload and a
@@ -239,6 +246,7 @@ function AppContent() {
     );
   }
 
+  const isSuperAdminActor = role === 'admin' && (!scoped || Boolean(account?.isSuperAdmin));
   const canAccessPage = (path: DashboardPagePath) => canAccessDashboardPage(path, deniedPermissions);
   const candidateLandingPages: Array<{ path: DashboardPagePath; adminOnly?: boolean; unscopedOnly?: boolean }> = [
     { path: '/' },
@@ -247,6 +255,8 @@ function AppContent() {
     { path: '/number-checker' },
     { path: '/webhooks' },
     { path: '/templates' },
+    { path: '/account' },
+    { path: '/users', adminOnly: true },
     { path: '/api-keys', adminOnly: true, unscopedOnly: true },
     { path: '/message-tester' },
     { path: '/infrastructure', adminOnly: true, unscopedOnly: true },
@@ -254,7 +264,10 @@ function AppContent() {
     { path: '/logs', adminOnly: true },
   ];
   const landingPath = candidateLandingPages.find(
-    page => (!page.adminOnly || role === 'admin') && (!page.unscopedOnly || !scoped) && canAccessPage(page.path),
+    page =>
+      (!page.adminOnly || role === 'admin') &&
+      (!page.unscopedOnly || !scoped || isSuperAdminActor) &&
+      canAccessPage(page.path),
   )?.path;
   const refusedPageFallback = landingPath ? (
     <Navigate to={landingPath} replace />
@@ -278,15 +291,17 @@ function AppContent() {
                 {canAccessPage('/number-checker') && <Route path="number-checker" element={<NumberChecker />} />}
                 {canAccessPage('/webhooks') && <Route path="webhooks" element={<Webhooks />} />}
                 {canAccessPage('/templates') && <Route path="templates" element={<Templates />} />}
+                <Route path="account" element={<Account />} />
+                {isSuperAdminActor && <Route path="users" element={<UsersAdmin />} />}
                 {role === 'admin' && !scoped && canAccessPage('/api-keys') && (
                   <Route path="api-keys" element={<ApiKeys />} />
                 )}
                 {role === 'admin' && canAccessPage('/logs') && <Route path="logs" element={<Logs />} />}
                 {canAccessPage('/message-tester') && <Route path="message-tester" element={<MessageTester />} />}
-                {role === 'admin' && !scoped && canAccessPage('/infrastructure') && (
+                {isSuperAdminActor && canAccessPage('/infrastructure') && (
                   <Route path="infrastructure" element={<Infrastructure />} />
                 )}
-                {role === 'admin' && !scoped && canAccessPage('/plugins') && (
+                {isSuperAdminActor && canAccessPage('/plugins') && (
                   <Route path="plugins" element={<Plugins />} />
                 )}
                 <Route path="*" element={refusedPageFallback} />

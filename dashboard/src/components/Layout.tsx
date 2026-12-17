@@ -25,6 +25,8 @@ import {
   PanelRightOpen,
   Languages,
   UserCheck,
+  Users,
+  UserCircle,
 } from 'lucide-react';
 import { useTheme } from '../hooks/useTheme';
 import { useRole, type UserRole } from '../hooks/useRole';
@@ -40,20 +42,53 @@ interface LayoutProps {
 }
 
 // unscopedOnly: every route behind the page refuses a key restricted to selected sessions, whatever its role.
-const allNavItems = [
-  { to: '/', icon: LayoutDashboard, key: 'dashboard' as const, adminOnly: false },
-  { to: '/sessions', icon: Smartphone, key: 'sessions' as const, adminOnly: false },
-  { to: '/chats', icon: MessageSquare, key: 'chats' as const, adminOnly: false },
-  { to: '/number-checker', icon: UserCheck, key: 'numberChecker' as const, adminOnly: false },
-  { to: '/webhooks', icon: Webhook, key: 'webhooks' as const, adminOnly: false },
-  { to: '/templates', icon: ClipboardList, key: 'templates' as const, adminOnly: false },
-  { to: '/api-keys', icon: Key, key: 'apiKeys' as const, adminOnly: true, unscopedOnly: true },
-  { to: '/message-tester', icon: Send, key: 'messageTester' as const, adminOnly: false },
+const allNavItems: Array<{
+  to: DashboardPagePath;
+  icon: typeof LayoutDashboard;
+  key: string;
+  fallbackLabel?: string;
+  adminOnly: boolean;
+  unscopedOnly?: boolean;
+  allowSuperAdminAccount?: boolean;
+  requireAccount?: boolean;
+}> = [
+  { to: '/', icon: LayoutDashboard, key: 'dashboard', adminOnly: false },
+  { to: '/sessions', icon: Smartphone, key: 'sessions', adminOnly: false },
+  { to: '/chats', icon: MessageSquare, key: 'chats', adminOnly: false },
+  { to: '/number-checker', icon: UserCheck, key: 'numberChecker', adminOnly: false },
+  { to: '/webhooks', icon: Webhook, key: 'webhooks', adminOnly: false },
+  { to: '/templates', icon: ClipboardList, key: 'templates', adminOnly: false },
+  { to: '/message-tester', icon: Send, key: 'messageTester', adminOnly: false },
+  {
+    to: '/account',
+    icon: UserCircle,
+    key: 'myAccount',
+    fallbackLabel: 'Akun & API Key',
+    adminOnly: false,
+    requireAccount: true,
+  },
+  {
+    to: '/users',
+    icon: Users,
+    key: 'manageUsers',
+    fallbackLabel: 'Kelola User',
+    adminOnly: true,
+    unscopedOnly: true,
+    allowSuperAdminAccount: true,
+  },
+  { to: '/api-keys', icon: Key, key: 'apiKeys', adminOnly: true, unscopedOnly: true },
   // Backend /infra/* is ADMIN-only; hide the nav item from non-admins (UX + defense-in-depth).
-  { to: '/infrastructure', icon: Server, key: 'infrastructure' as const, adminOnly: true, unscopedOnly: true },
-  { to: '/plugins', icon: Puzzle, key: 'plugins' as const, adminOnly: true, unscopedOnly: true },
+  {
+    to: '/infrastructure',
+    icon: Server,
+    key: 'infrastructure',
+    adminOnly: true,
+    unscopedOnly: true,
+    allowSuperAdminAccount: true,
+  },
+  { to: '/plugins', icon: Puzzle, key: 'plugins', adminOnly: true, unscopedOnly: true, allowSuperAdminAccount: true },
   // Backend /audit is ADMIN-only too.
-  { to: '/logs', icon: FileText, key: 'logs' as const, adminOnly: true },
+  { to: '/logs', icon: FileText, key: 'logs', adminOnly: true },
 ];
 
 const themeIcons = { light: Sun, dark: Moon, system: Monitor };
@@ -78,13 +113,15 @@ export function Layout({ onLogout, userRole }: LayoutProps) {
     }),
   });
 
-  const { scoped, deniedPermissions = [] } = useRole();
+  const { scoped, deniedPermissions = [], account } = useRole();
+  const isSuperAdminAccount = userRole === 'admin' && Boolean(account?.isSuperAdmin);
   const updateCheckDenied = deniedPermissions.includes('infra:read');
   const navItems = allNavItems.filter(
     item =>
+      (!item.requireAccount || Boolean(account)) &&
       (!item.adminOnly || userRole === 'admin') &&
-      (!item.unscopedOnly || !scoped) &&
-      canAccessDashboardPage(item.to as DashboardPagePath, deniedPermissions),
+      (!item.unscopedOnly || !scoped || (Boolean(item.allowSuperAdminAccount) && isSuperAdminAccount)) &&
+      canAccessDashboardPage(item.to, deniedPermissions),
   );
 
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -303,8 +340,8 @@ export function Layout({ onLogout, userRole }: LayoutProps) {
         </div>
 
         <nav className="sidebar-nav">
-          {navItems.map(({ to, icon: Icon, key }) => {
-            const label = t(`nav.${key}`);
+          {navItems.map(({ to, icon: Icon, key, fallbackLabel }) => {
+            const label = fallbackLabel ? t(`nav.${key}`, { defaultValue: fallbackLabel }) : t(`nav.${key}`);
             return (
               <NavLink
                 key={to}
@@ -322,6 +359,21 @@ export function Layout({ onLogout, userRole }: LayoutProps) {
         </nav>
 
         <div className="sidebar-footer">
+          {account && !collapsed && (
+            <div
+              style={{
+                padding: '0.55rem 0.75rem',
+                marginBottom: '0.35rem',
+                borderRadius: '8px',
+                background: 'var(--bg-light)',
+                fontSize: '0.8rem',
+                lineHeight: 1.35,
+              }}
+            >
+              <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{account.displayName}</div>
+              <div style={{ color: 'var(--text-muted)' }}>@{account.username}</div>
+            </div>
+          )}
           <div className="language-menu" ref={languageMenuRef}>
             <button
               ref={languageButtonRef}
