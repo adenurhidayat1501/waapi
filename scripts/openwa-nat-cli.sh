@@ -316,9 +316,11 @@ cmd_update() {
 
   local total_mem_mb
   total_mem_mb="$(awk '/MemTotal|SwapTotal/ {sum += $2} END {print int(sum/1024)}' /proc/meminfo)"
-  local build_heap=1024
-  if (( total_mem_mb < 1400 )); then
-    build_heap=768
+  local build_heap=$(( total_mem_mb - 320 ))
+  if (( build_heap < 1024 )); then
+    build_heap=1024
+  elif (( build_heap > 3072 )); then
+    build_heap=3072
   fi
 
   info "Menginstal dependencies & mem-build ulang OpenWA (NODE_OPTIONS max-old-space-size=${build_heap}MB)..."
@@ -326,7 +328,7 @@ cmd_update() {
     HOME="${APP_DIR}" \
     PUPPETEER_SKIP_DOWNLOAD=true \
     NODE_OPTIONS="--max-old-space-size=${build_heap}" \
-    bash -c "cd '${APP_DIR}' && npm ci --include=dev --no-audit --no-fund --fetch-retries=3 && npm run build:all && rm -f dist/*.tsbuildinfo && OPENWA_SKIP_DASHBOARD_POSTINSTALL=1 npm prune --omit=dev && OPENWA_SKIP_DASHBOARD_POSTINSTALL=1 node scripts/postinstall.js && (node -e \"require('better-sqlite3')\" 2>/dev/null || (rm -rf node_modules/better-sqlite3/prebuilds && npm rebuild better-sqlite3 --build-from-source)) && rm -rf dashboard/node_modules && npm cache clean --force"
+    bash -c "cd '${APP_DIR}' && npm ci --include=dev --no-audit --no-fund --fetch-retries=3 && rm -rf dist && ./node_modules/.bin/tsc -p tsconfig.build.json --declaration false --sourceMap false --incremental false && (cd dashboard && ./node_modules/.bin/vite build) && OPENWA_SKIP_DASHBOARD_POSTINSTALL=1 npm prune --omit=dev && OPENWA_SKIP_DASHBOARD_POSTINSTALL=1 node scripts/postinstall.js && (node -e \"require('better-sqlite3')\" 2>/dev/null || (rm -rf node_modules/better-sqlite3/prebuilds && npm rebuild better-sqlite3 --build-from-source)) && rm -rf dashboard/node_modules && npm cache clean --force"
 
   if [[ -f "${APP_DIR}/scripts/openwa-nat-cli.sh" ]]; then
     cp "${APP_DIR}/scripts/openwa-nat-cli.sh" /usr/local/bin/openwa

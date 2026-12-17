@@ -285,21 +285,33 @@ main() {
   chmod 700 "${APP_DIR}/data"
 
   # 8. Build Backend + Bundled React Dashboard (skipping 450MB Chromium download!)
-  BUILD_HEAP_MB=1024
-  if (( TOTAL_MEM_MB < 1400 )); then
-    BUILD_HEAP_MB=768
+  # Alokasikan heap sesuai kapasitas RAM+Swap VPS (sisakan ~320MB untuk OS; 2GB VPS -> ~1728MB heap)
+  BUILD_HEAP_MB=$(( TOTAL_MEM_MB - 320 ))
+  if (( BUILD_HEAP_MB < 1024 )); then
+    BUILD_HEAP_MB=1024
+  elif (( BUILD_HEAP_MB > 3072 )); then
+    BUILD_HEAP_MB=3072
   fi
 
-  info "Menginstal dependencies & mem-build OpenWA + Dashboard (tanpa Chromium, Baileys mode)..."
-  info "Proses ini membutuhkan waktu ~1-3 menit tergantung CPU VPS NAT..."
+  info "Menginstal dependencies & mem-build OpenWA + Dashboard (Max Heap: ${BUILD_HEAP_MB} MB, Baileys mode)..."
+  info "Proses ini membutuhkan waktu ~1-2 menit tergantung CPU VPS NAT..."
   sudo -u "$APP_USER" env \
     HOME="${APP_DIR}" \
     PUPPETEER_SKIP_DOWNLOAD=true \
     NODE_OPTIONS="--max-old-space-size=${BUILD_HEAP_MB}" \
     bash -c "cd '${APP_DIR}' \
-      && npm ci --include=dev --no-audit --no-fund --fetch-retries=3 --fetch-retry-mintimeout=2000 \
-      && npm run build:all \
-      && rm -f dist/*.tsbuildinfo \
+      && if [[ ! -x node_modules/.bin/tsc || ! -x dashboard/node_modules/.bin/vite ]]; then \
+           npm ci --include=dev --no-audit --no-fund --fetch-retries=3 --fetch-retry-mintimeout=2000; \
+         else \
+           echo '[INFO] Menggunakan node_modules yang sudah terunduh sebelumnya...'; \
+         fi \
+      && echo '[INFO] Mengompilasi Backend NestJS (hemat memori tanpa .d.ts/sourcemap)...' \
+      && rm -rf dist \
+      && ./node_modules/.bin/tsc -p tsconfig.build.json --declaration false --sourceMap false --incremental false \
+      && echo '[INFO] Mengompilasi Bundled Web Dashboard (Vite)...' \
+      && (cd dashboard && ./node_modules/.bin/vite build) \
+      && test -f dist/main.js \
+      && test -f dashboard/dist/index.html \
       && OPENWA_SKIP_DASHBOARD_POSTINSTALL=1 npm prune --omit=dev \
       && OPENWA_SKIP_DASHBOARD_POSTINSTALL=1 node scripts/postinstall.js \
       && (node -e \"require('better-sqlite3')\" 2>/dev/null || (echo '[INFO] Rebuild better-sqlite3 dari source untuk glibc host ini...' && rm -rf node_modules/better-sqlite3/prebuilds && npm rebuild better-sqlite3 --build-from-source)) \
