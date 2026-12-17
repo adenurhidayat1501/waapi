@@ -309,10 +309,16 @@ cmd_update() {
     exit 1
   fi
   info "Menarik pembaruan kode dari GitHub..."
+  local old_lock_hash=""
+  local new_lock_hash=""
+  [[ -f "${APP_DIR}/package-lock.json" ]] && old_lock_hash="$(sha256sum "${APP_DIR}/package-lock.json" | awk '{print $1}')"
+
   local branch
   branch="$(sudo -u "$APP_USER" git -C "$APP_DIR" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "main")"
   sudo -u "$APP_USER" git -C "$APP_DIR" fetch --depth 1 origin "$branch"
   sudo -u "$APP_USER" git -C "$APP_DIR" reset --hard "origin/${branch}"
+
+  [[ -f "${APP_DIR}/package-lock.json" ]] && new_lock_hash="$(sha256sum "${APP_DIR}/package-lock.json" | awk '{print $1}')"
 
   local total_mem_mb
   total_mem_mb="$(awk '/MemTotal|SwapTotal/ {sum += $2} END {print int(sum/1024)}' /proc/meminfo)"
@@ -323,12 +329,14 @@ cmd_update() {
     build_heap=3072
   fi
 
-  info "Menginstal dependencies & mem-build ulang OpenWA (NODE_OPTIONS max-old-space-size=${build_heap}MB)..."
+  info "Mem-build ulang OpenWA (NODE_OPTIONS max-old-space-size=${build_heap}MB)..."
   sudo -u "$APP_USER" env \
     HOME="${APP_DIR}" \
+    OLD_LOCK="${old_lock_hash}" \
+    NEW_LOCK="${new_lock_hash}" \
     PUPPETEER_SKIP_DOWNLOAD=true \
     NODE_OPTIONS="--max-old-space-size=${build_heap}" \
-    bash -c "cd '${APP_DIR}' && npm ci --include=dev --no-audit --no-fund --fetch-retries=3 && rm -rf dist && ./node_modules/.bin/tsc -p tsconfig.build.json --declaration false --sourceMap false --incremental false && (cd dashboard && ./node_modules/.bin/vite build) && OPENWA_SKIP_DASHBOARD_POSTINSTALL=1 npm prune --omit=dev && OPENWA_SKIP_DASHBOARD_POSTINSTALL=1 node scripts/postinstall.js && (node -e \"require('better-sqlite3')\" 2>/dev/null || (rm -rf node_modules/better-sqlite3/prebuilds && npm rebuild better-sqlite3 --build-from-source)) && rm -rf dashboard/node_modules && npm cache clean --force"
+    bash -c "cd '${APP_DIR}' && if [[ \"\$OLD_LOCK\" != \"\$NEW_LOCK\" || ! -x node_modules/.bin/tsc || ! -x dashboard/node_modules/.bin/vite ]]; then npm ci --include=dev --no-audit --no-fund --fetch-retries=3; else echo '[INFO] Lockfile tidak berubah, melewati npm ci...'; fi && rm -rf dist && ./node_modules/.bin/tsc -p tsconfig.build.json --declaration false --sourceMap false --incremental false && (cd dashboard && ./node_modules/.bin/vite build) && OPENWA_SKIP_DASHBOARD_POSTINSTALL=1 npm prune --omit=dev && OPENWA_SKIP_DASHBOARD_POSTINSTALL=1 node scripts/postinstall.js && (node -e \"require('better-sqlite3')\" 2>/dev/null || (rm -rf node_modules/better-sqlite3/prebuilds && npm rebuild better-sqlite3 --build-from-source)) && rm -rf dashboard/node_modules && npm cache clean --force"
 
   if [[ -f "${APP_DIR}/scripts/openwa-nat-cli.sh" ]]; then
     cp "${APP_DIR}/scripts/openwa-nat-cli.sh" /usr/local/bin/openwa
