@@ -318,7 +318,7 @@ export class UserAccountService {
     let existingSessionIds: string[] = [];
     if (this.dataSource?.isInitialized) {
       try {
-        const rows = await this.dataSource.getRepository(Session).find({ select: ['id'] });
+        const rows = await this.dataSource.getRepository(Session).find({ select: { id: true } });
         existingSessionIds = rows.map(r => r.id);
       } catch {
         existingSessionIds = [];
@@ -518,12 +518,12 @@ export class UserAccountService {
     // Disambiguate session name transparently if another user already took the same global name
     if (this.dataSource?.isInitialized) {
       const sessionRepo = this.dataSource.getRepository(Session);
-      const conflict = await sessionRepo.findOne({ where: { name: requestedName }, select: ['id', 'name'] });
+      const conflict = await sessionRepo.findOne({ where: { name: requestedName }, select: { id: true, name: true } });
       if (conflict && !owned.includes(conflict.id)) {
         const prefix = user.username.replace(/[^a-zA-Z0-9-]/g, '-').replace(/^-+|-+$/g, '') || 'user';
         let candidate = `${prefix}-${requestedName}`.slice(0, 50).replace(/-+$/g, '');
         if (candidate.length < 3) candidate = `${candidate}-wa`;
-        const secondConflict = await sessionRepo.findOne({ where: { name: candidate }, select: ['id'] });
+        const secondConflict = await sessionRepo.findOne({ where: { name: candidate }, select: { id: true } });
         if (secondConflict && !owned.includes(secondConflict.id)) {
           const suffix = randomBytes(2).toString('hex');
           candidate = `${candidate.slice(0, 45)}-${suffix}`;
